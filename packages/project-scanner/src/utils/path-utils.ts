@@ -24,7 +24,12 @@ export function isPathInsideRoot(rootPath: string, candidatePath: string): boole
   if (rel === '') {
     return true;
   }
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
+  return (
+    rel !== '..' &&
+    !rel.startsWith('../') &&
+    !rel.startsWith('..\\') &&
+    !path.isAbsolute(rel)
+  );
 }
 
 /**

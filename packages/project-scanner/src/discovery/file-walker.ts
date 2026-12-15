@@ -35,7 +35,8 @@ export interface WalkOptions {
 
 async function readGitignoreScope(
   dirPath: string,
-  baseDir: string
+  baseDir: string,
+  warnings: ScanWarning[]
 ): Promise<GitignoreScope | null> {
   const gitignorePath = path.join(dirPath, '.gitignore');
   try {
@@ -50,6 +51,13 @@ async function readGitignoreScope(
     if (code === 'ENOENT' || code === 'ENOTDIR') {
       return null;
     }
+    const displayPath = baseDir === '' ? '.gitignore' : `${baseDir}/.gitignore`;
+    warnings.push({
+      code: 'GITIGNORE_UNREADABLE',
+      message: `Could not read "${displayPath}": ${toErrorMessage(error)}`,
+      path: displayPath,
+      severity: 'warning',
+    });
     return null;
   }
 }
@@ -99,7 +107,7 @@ export async function walkWorkspaceRoot(options: WalkOptions): Promise<WalkResul
 
     const currentRel = toRelativePosixPath(options.root.resolvedPath, dirPath);
     const gitignoreBase = currentRel === '.' ? '' : currentRel;
-    const localScope = await readGitignoreScope(dirPath, gitignoreBase);
+    const localScope = await readGitignoreScope(dirPath, gitignoreBase, warnings);
     const scopes = localScope ? [...parentScopes, localScope] : parentScopes;
 
     for (const entry of entries) {
