@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
@@ -156,5 +158,24 @@ describe('Aegus VS Code Extension', () => {
     await deactivate();
     expect(getActiveApplication()).toBeUndefined();
     expect(app?.getStatus().state).toBe('disposed');
+  });
+
+  it('registers every command declared in apps/vscode/package.json and pushes disposables to context.subscriptions', async () => {
+    const manifestPath = path.resolve(__dirname, '../package.json');
+    const raw = await fs.readFile(manifestPath, 'utf8');
+    const manifest = JSON.parse(raw) as {
+      contributes?: { commands?: Array<{ command: string; title: string }> };
+    };
+    const declaredIds = (manifest.contributes?.commands ?? []).map((c) => c.command).sort();
+
+    const subscriptions: Array<{ dispose(): unknown }> = [];
+    const fakeContext = { subscriptions } as unknown as Parameters<typeof activate>[0];
+
+    await activate(fakeContext);
+
+    const registeredIds = [...mocks.registeredCommands.keys()].sort();
+    expect(registeredIds).toEqual(declaredIds);
+    // outputChannel + 7 command disposables
+    expect(subscriptions.length).toBeGreaterThanOrEqual(declaredIds.length + 1);
   });
 });
