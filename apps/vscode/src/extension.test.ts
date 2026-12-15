@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => {
   const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
   const appendLine = vi.fn();
-  const showInformationMessage = vi.fn(async () => undefined);
-  const showWarningMessage = vi.fn(async () => undefined);
-  const openTextDocument = vi.fn(async () => ({ uri: 'doc' }));
-  const showTextDocument = vi.fn(async () => undefined);
-  const stat = vi.fn(async () => ({ type: 1 }));
+  const showInformationMessage = vi.fn(() => Promise.resolve(undefined));
+  const showWarningMessage = vi.fn(() => Promise.resolve(undefined));
+  const openTextDocument = vi.fn(() => Promise.resolve({ uri: 'doc' }));
+  const showTextDocument = vi.fn(() => Promise.resolve(undefined));
+  const stat = vi.fn(() => Promise.resolve({ type: 1 }));
   const createdPanels: Array<{ webview: { html: string } }> = [];
 
   return {

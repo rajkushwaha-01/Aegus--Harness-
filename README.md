@@ -2,8 +2,8 @@
 
 **Aegus** is an open-source, local-first AI-assisted software engineering control plane for Visual Studio Code.
 
-> **Project Status:** **Phase 0 — Project Initialization & Engineering Foundation.**
-> Aegus is in early development. The repository structure, architecture specifications, and engineering standards are established here. Product features (project scanning, task graphs, controlled execution, and verification) are not yet implemented.
+> **Project Status:** **Phase 1 — Monorepo Foundation & Core Application (Implemented).**
+> The executable monorepo foundation is in place: `@aegus/contracts` (Zod schemas & typed events), `@aegus/core` (`AegusApplication` lifecycle & `TypedEventBus`), `@aegus/telemetry` (local structured logging with secret redaction), and `apps/vscode` (VS Code extension host with 3 working commands). Domain engines (project scanning, project graph, task graph, controlled execution, and verification) are planned for subsequent phases.
 
 ---
 
@@ -133,7 +133,17 @@ npm install -g pnpm
 
 ### Current Phase
 
-No workspace dependencies or build pipelines are installed in Phase 0. Package-level `package.json` files and workspace dependencies will be introduced incrementally starting in Phase 1.
+Phase 1 (Monorepo Foundation & Core Application) is implemented. You can install dependencies, build, typecheck, lint, and run tests from the repository root:
+
+```bash
+pnpm install
+pnpm build
+pnpm typecheck
+pnpm lint
+pnpm test
+```
+
+See [docs/development/getting-started.md](docs/development/getting-started.md) for instructions on launching the VS Code extension in the Extension Development Host.
 
 ---
 
