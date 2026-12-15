@@ -1,13 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
-const appendLineMock = vi.fn();
-const showInformationMessageMock = vi.fn(async () => undefined);
-const showWarningMessageMock = vi.fn(async () => undefined);
-const openTextDocumentMock = vi.fn(async () => ({ uri: 'doc' }));
-const showTextDocumentMock = vi.fn(async () => undefined);
-const statMock = vi.fn(async () => ({ type: 1 }));
-const createdPanels: Array<{ webview: { html: string } }> = [];
+const mocks = vi.hoisted(() => {
+  const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
+  const appendLine = vi.fn();
+  const showInformationMessage = vi.fn(async () => undefined);
+  const showWarningMessage = vi.fn(async () => undefined);
+  const openTextDocument = vi.fn(async () => ({ uri: 'doc' }));
+  const showTextDocument = vi.fn(async () => undefined);
+  const stat = vi.fn(async () => ({ type: 1 }));
+  const createdPanels: Array<{ webview: { html: string } }> = [];
+
+  return {
+    registeredCommands,
+    appendLine,
+    showInformationMessage,
+    showWarningMessage,
+    openTextDocument,
+    showTextDocument,
+    stat,
+    createdPanels,
+  };
+});
 
 vi.mock('vscode', () => ({
   ViewColumn: { One: 1 },
@@ -18,28 +31,28 @@ vi.mock('vscode', () => ({
   },
   window: {
     createOutputChannel: vi.fn(() => ({
-      appendLine: appendLineMock,
+      appendLine: mocks.appendLine,
       dispose: vi.fn(),
     })),
     createWebviewPanel: vi.fn(() => {
       const panel = { webview: { html: '' } };
-      createdPanels.push(panel);
+      mocks.createdPanels.push(panel);
       return panel;
     }),
-    showInformationMessage: showInformationMessageMock,
-    showWarningMessage: showWarningMessageMock,
-    showTextDocument: showTextDocumentMock,
+    showInformationMessage: mocks.showInformationMessage,
+    showWarningMessage: mocks.showWarningMessage,
+    showTextDocument: mocks.showTextDocument,
   },
   workspace: {
     workspaceFolders: [{ uri: { fsPath: '/workspace/aegus' } }],
     fs: {
-      stat: statMock,
+      stat: mocks.stat,
     },
-    openTextDocument: openTextDocumentMock,
+    openTextDocument: mocks.openTextDocument,
   },
   commands: {
     registerCommand: vi.fn((name: string, handler: (...args: unknown[]) => unknown) => {
-      registeredCommands.set(name, handler);
+      mocks.registeredCommands.set(name, handler);
       return { dispose: vi.fn() };
     }),
   },
@@ -50,8 +63,8 @@ import { activate, deactivate, getActiveApplication } from './extension.js';
 describe('Aegus VS Code Extension', () => {
   afterEach(async () => {
     await deactivate();
-    registeredCommands.clear();
-    createdPanels.length = 0;
+    mocks.registeredCommands.clear();
+    mocks.createdPanels.length = 0;
     vi.clearAllMocks();
   });
 
@@ -64,26 +77,26 @@ describe('Aegus VS Code Extension', () => {
     const app = getActiveApplication();
     expect(app).toBeDefined();
     expect(app?.getStatus().state).toBe('ready');
-    expect(registeredCommands.has('aegus.openDashboard')).toBe(true);
-    expect(registeredCommands.has('aegus.showStatus')).toBe(true);
-    expect(registeredCommands.has('aegus.showArchitecture')).toBe(true);
+    expect(mocks.registeredCommands.has('aegus.openDashboard')).toBe(true);
+    expect(mocks.registeredCommands.has('aegus.showStatus')).toBe(true);
+    expect(mocks.registeredCommands.has('aegus.showArchitecture')).toBe(true);
 
     // Execute aegus.openDashboard
-    registeredCommands.get('aegus.openDashboard')?.();
-    expect(createdPanels).toHaveLength(1);
-    expect(createdPanels[0]?.webview.html).toContain('Aegus Control Plane');
-    expect(createdPanels[0]?.webview.html).toContain('ready');
+    mocks.registeredCommands.get('aegus.openDashboard')?.();
+    expect(mocks.createdPanels).toHaveLength(1);
+    expect(mocks.createdPanels[0]?.webview.html).toContain('Aegus Control Plane');
+    expect(mocks.createdPanels[0]?.webview.html).toContain('ready');
 
     // Execute aegus.showStatus
-    await registeredCommands.get('aegus.showStatus')?.();
-    expect(showInformationMessageMock).toHaveBeenCalledWith(
+    await mocks.registeredCommands.get('aegus.showStatus')?.();
+    expect(mocks.showInformationMessage).toHaveBeenCalledWith(
       expect.stringContaining('State: ready')
     );
 
     // Execute aegus.showArchitecture
-    await registeredCommands.get('aegus.showArchitecture')?.();
-    expect(openTextDocumentMock).toHaveBeenCalledTimes(1);
-    expect(showTextDocumentMock).toHaveBeenCalledTimes(1);
+    await mocks.registeredCommands.get('aegus.showArchitecture')?.();
+    expect(mocks.openTextDocument).toHaveBeenCalledTimes(1);
+    expect(mocks.showTextDocument).toHaveBeenCalledTimes(1);
 
     // Deactivate
     await deactivate();

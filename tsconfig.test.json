@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@aegus/contracts": ["./packages/contracts/src/index.ts"],
+      "@aegus/telemetry": ["./packages/telemetry/src/index.ts"],
+      "@aegus/core": ["./packages/core/src/index.ts"]
+    }
+  },
+  "include": [
+    "vitest.config.ts",
+    "packages/*/src/**/*.test.ts",
+    "apps/*/src/**/*.test.ts",
+    "tests/**/*.test.ts"
+  ]
+}

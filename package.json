@@ -15,13 +15,13 @@
     "url": "https://github.com/aegus-dev/aegus.git"
   },
   "scripts": {
-    "build": "pnpm -r --filter ./packages/* --filter ./apps/* build",
-    "typecheck": "pnpm -r --filter ./packages/* --filter ./apps/* typecheck",
+    "build": "tsc -b apps/vscode",
+    "typecheck": "tsc --noEmit -p packages/contracts/tsconfig.json && tsc --noEmit -p packages/telemetry/tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p apps/vscode/tsconfig.json",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\"",
-    "clean": "pnpm -r --filter ./packages/* --filter ./apps/* clean"
+    "clean": "node -e \"for (const p of ['packages/contracts', 'packages/telemetry', 'packages/core', 'apps/vscode']) { require('fs').rmSync(p + '/dist', { recursive: true, force: true }); require('fs').rmSync(p + '/tsconfig.tsbuildinfo', { force: true }); }\""
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
