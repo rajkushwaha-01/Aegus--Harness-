@@ -1,0 +1,49 @@
+{
+  "name": "aegus",
+  "displayName": "Aegus",
+  "publisher": "aegus-dev-placeholder",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-assisted software engineering control plane for Visual Studio Code (Phase 1 Foundation)",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "aegus.openDashboard",
+        "title": "Aegus: Open Dashboard"
+      },
+      {
+        "command": "aegus.showStatus",
+        "title": "Aegus: Show Status"
+      },
+      {
+        "command": "aegus.showArchitecture",
+        "title": "Aegus: Show Architecture"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true }); require('fs').rmSync('tsconfig.tsbuildinfo', { force: true });\""
+  },
+  "dependencies": {
+    "@aegus/contracts": "workspace:*",
+    "@aegus/core": "workspace:*",
+    "@aegus/telemetry": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.90.0"
+  }
+}

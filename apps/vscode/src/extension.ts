@@ -1,0 +1,58 @@
+import { AegusApplication } from '@aegus/core';
+import { createLogger } from '@aegus/telemetry';
+import * as vscode from 'vscode';
+import { registerCommands } from './commands.js';
+import { createOutputChannelSink } from './output-sink.js';
+
+let activeApplication: AegusApplication | undefined;
+
+/**
+ * Activates the Aegus VS Code extension, initializes core services, and registers commands.
+ */
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const outputChannel = vscode.window.createOutputChannel('Aegus');
+  context.subscriptions.push(outputChannel);
+
+  const logger = createLogger({
+    component: 'aegus-vscode',
+    level: 'info',
+    sink: createOutputChannelSink(outputChannel),
+  });
+
+  const app = new AegusApplication({ logger });
+  activeApplication = app;
+
+  const unsubscribeInit = app.events.subscribe('aegus.initialized', (payload) => {
+    logger.info('Lifecycle event received: aegus.initialized', {
+      timestamp: payload.timestamp,
+    });
+  });
+
+  app.registerDisposable({
+    dispose: () => {
+      unsubscribeInit();
+    },
+  });
+
+  const commandDisposables = registerCommands(app);
+  context.subscriptions.push(...commandDisposables);
+
+  await app.initialize();
+}
+
+/**
+ * Deactivates the Aegus VS Code extension and disposes application services.
+ */
+export async function deactivate(): Promise<void> {
+  if (activeApplication) {
+    await activeApplication.dispose();
+    activeApplication = undefined;
+  }
+}
+
+/**
+ * Exposes the active application instance for testing and diagnostics.
+ */
+export function getActiveApplication(): AegusApplication | undefined {
+  return activeApplication;
+}
