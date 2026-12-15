@@ -1,0 +1,16 @@
+{
+  "name": "aegus",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI-assisted software engineering control plane for Visual Studio Code",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aegus-dev/aegus.git"
+  }
+}
