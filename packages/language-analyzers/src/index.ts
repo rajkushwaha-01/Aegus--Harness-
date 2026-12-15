@@ -19,3 +19,24 @@ export { EvidenceCollector, type CollectedTechnologyGroup } from './evidence/evi
 export { TechnologyRegistry } from './registry/technology-registry.js';
 export { LANGUAGE_RULES, TECHNOLOGY_RULES } from './registry/detection-rules.js';
 export { SafeFileReader, DEFAULT_MAX_MANIFEST_BYTES } from './utils/safe-file-reader.js';
+
+export {
+  TypeScriptSourceCodeAnalyzer,
+  DEFAULT_MAX_SOURCE_FILE_BYTES,
+  DEFAULT_ANALYSIS_CONCURRENCY,
+  type SourceCodeAnalyzer,
+  type SourceAnalysisOptions,
+} from './analyzers/source-code-analyzer.js';
+export { analyzeReactPatterns, type ReactAnalysisResult } from './analyzers/react-analyzer.js';
+export {
+  ImportResolver,
+  parseTsConfigPaths,
+  type TsPathConfig,
+  type ImportResolution,
+} from './resolvers/import-resolver.js';
+export {
+  parseTypeScriptAst,
+  getSourceLanguage,
+  SUPPORTED_SOURCE_EXTENSIONS,
+  type ParsedSourceAst,
+} from './parser/typescript-ast-parser.js';

@@ -42,6 +42,10 @@
       {
         "command": "aegus.detectTechnologies",
         "title": "Aegus: Detect Technologies"
+      },
+      {
+        "command": "aegus.analyzeSourceCode",
+        "title": "Aegus: Analyze Source Code"
       }
     ]
   },

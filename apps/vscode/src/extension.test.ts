@@ -29,6 +29,18 @@ const mocks = vi.hoisted(() => {
 vi.mock('vscode', () => ({
   ViewColumn: { One: 1 },
   ProgressLocation: { Notification: 15 },
+  Position: class {
+    public constructor(
+      public readonly line: number,
+      public readonly character: number
+    ) {}
+  },
+  Range: class {
+    public constructor(
+      public readonly start: unknown,
+      public readonly end: unknown
+    ) {}
+  },
   Uri: {
     joinPath: (base: { fsPath: string }, ...segments: string[]) => ({
       fsPath: [base.fsPath, ...segments].join('/'),
@@ -103,6 +115,7 @@ describe('Aegus VS Code Extension', () => {
     expect(mocks.registeredCommands.has('aegus.scanProject')).toBe(true);
     expect(mocks.registeredCommands.has('aegus.showScanStatus')).toBe(true);
     expect(mocks.registeredCommands.has('aegus.detectTechnologies')).toBe(true);
+    expect(mocks.registeredCommands.has('aegus.analyzeSourceCode')).toBe(true);
 
     // Execute aegus.openDashboard
     mocks.registeredCommands.get('aegus.openDashboard')?.();
@@ -134,6 +147,10 @@ describe('Aegus VS Code Extension', () => {
     // Execute aegus.detectTechnologies
     await mocks.registeredCommands.get('aegus.detectTechnologies')?.();
     expect(mocks.showQuickPick).toHaveBeenCalledTimes(2);
+
+    // Execute aegus.analyzeSourceCode
+    await mocks.registeredCommands.get('aegus.analyzeSourceCode')?.();
+    expect(mocks.showQuickPick).toHaveBeenCalledTimes(3);
 
     // Deactivate
     await deactivate();

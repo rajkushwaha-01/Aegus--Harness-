@@ -7,6 +7,7 @@ import {
   ProjectSnapshotSchema,
   ScanInputSchema,
   ScanResultSchema,
+  SourceAnalysisResultSchema,
   TechnologyDetectionResultSchema,
 } from './index.js';
 
@@ -276,6 +277,71 @@ describe('@aegus/contracts', () => {
         status: 'completed',
       });
       expect(invalidConfidence.success).toBe(false);
+    });
+  });
+
+  describe('SourceAnalysisResultSchema', () => {
+    it('validates SourceAnalysisResult with symbols, imports, exports, and calls', () => {
+      const valid = SourceAnalysisResultSchema.safeParse({
+        workspaceId: 'ws-1',
+        scanId: 'scan-1',
+        analyzedAt: '2026-12-15T12:00:00.000Z',
+        analyzedFiles: [
+          {
+            filePath: 'src/index.ts',
+            language: 'typescript',
+            status: 'analyzed',
+            symbols: [
+              {
+                id: 'src/index.ts#greet:function:1',
+                name: 'greet',
+                kind: 'function',
+                filePath: 'src/index.ts',
+                startLine: 1,
+                endLine: 3,
+                exported: true,
+                parentSymbolId: null,
+                modifiers: ['export'],
+                signature: 'greet(name: string): string',
+              },
+            ],
+            imports: [],
+            exports: [
+              {
+                id: 'src/index.ts#export:greet:1',
+                sourcePath: 'src/index.ts',
+                name: 'greet',
+                kind: 'named',
+                localName: 'greet',
+                reexportSpecifier: null,
+                isTypeOnly: false,
+                line: 1,
+              },
+            ],
+            calls: [],
+            jsxUsed: false,
+            hookCalls: [],
+            parseErrors: [],
+          },
+        ],
+        skippedFiles: [],
+        unsupportedFiles: ['README.md'],
+        warnings: [],
+        statistics: {
+          filesConsidered: 2,
+          filesAnalyzed: 1,
+          filesSkipped: 0,
+          filesUnsupported: 1,
+          filesFailed: 0,
+          totalSymbols: 1,
+          totalImports: 0,
+          totalExports: 1,
+          totalCalls: 0,
+          durationMs: 5,
+        },
+        status: 'completed',
+      });
+      expect(valid.success).toBe(true);
     });
   });
 });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DetectionEvidence, ScanResult } from '@aegus/contracts';
 import type { AegusApplication } from '@aegus/core';
-import type { TechnologyDetector } from '@aegus/language-analyzers';
+import type { SourceCodeAnalyzer, TechnologyDetector } from '@aegus/language-analyzers';
 import type { ProjectScanner } from '@aegus/project-scanner';
 import * as vscode from 'vscode';
 
@@ -64,7 +64,8 @@ function renderDashboardHtml(app: AegusApplication): string {
 export function registerCommands(
   app: AegusApplication,
   scanner: ProjectScanner,
-  detector: TechnologyDetector
+  detector: TechnologyDetector,
+  sourceAnalyzer: SourceCodeAnalyzer
 ): vscode.Disposable[] {
   let lastScanId: string | undefined;
   let lastScanResult: ScanResult | undefined;
@@ -334,6 +335,135 @@ export function registerCommands(
     }
   );
 
+  const analyzeSourceCode = vscode.commands.registerCommand(
+    'aegus.analyzeSourceCode',
+    async () => {
+      const folders = vscode.workspace.workspaceFolders;
+      if (!folders || folders.length === 0) {
+        await vscode.window.showWarningMessage(
+          'Aegus: Open at least one workspace folder before analyzing source code.'
+        );
+        return;
+      }
+
+      const workspaceRoots = folders.map((f) => f.uri.fsPath);
+      const scanId = randomUUID();
+
+      try {
+        const analysis = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: 'Aegus: Analyzing Source Code',
+            cancellable: true,
+          },
+          async (progress, token) => {
+            const controller = new AbortController();
+            const cancelSub = token.onCancellationRequested(() => {
+              controller.abort();
+              void scanner.cancel(scanId);
+            });
+
+            try {
+              progress.report({ message: 'Scanning workspace...' });
+              const scanResult = await scanner.scan(
+                { workspaceRoots },
+                { scanId, signal: controller.signal }
+              );
+              lastScanId = scanResult.scanId;
+              lastScanResult = scanResult;
+
+              progress.report({ message: 'Detecting technologies...' });
+              await detector.detect({ scanResult });
+
+              progress.report({ message: 'Parsing TypeScript/JavaScript ASTs...' });
+              return await sourceAnalyzer.analyze(
+                { scanResult },
+                {
+                  signal: controller.signal,
+                  onProgress: (done, total) => {
+                    progress.report({
+                      message: `Analyzing ASTs (${String(done)}/${String(total)} files)`,
+                    });
+                  },
+                }
+              );
+            } finally {
+              cancelSub.dispose();
+            }
+          }
+        );
+
+        const stats = analysis.statistics;
+        if (analysis.warnings.length > 0) {
+          await vscode.window.showWarningMessage(
+            `Aegus: Source analysis finished with ${String(analysis.warnings.length)} warning(s) and ${String(stats.filesUnsupported)} unsupported file(s).`
+          );
+        } else {
+          await vscode.window.showInformationMessage(
+            `Aegus: Analyzed ${String(stats.filesAnalyzed)} file(s) (${String(stats.totalSymbols)} symbols, ${String(stats.totalImports)} imports, ${String(stats.totalExports)} exports, ${String(stats.filesUnsupported)} unsupported).`
+          );
+        }
+
+        interface SymbolOrImportPick extends vscode.QuickPickItem {
+          readonly filePath: string;
+          readonly line: number;
+        }
+
+        const items: SymbolOrImportPick[] = [];
+        for (const file of analysis.analyzedFiles) {
+          for (const sym of file.symbols) {
+            items.push({
+              label: `${sym.name} (${sym.kind})`,
+              description: `${file.filePath}:${String(sym.startLine)}`,
+              detail: sym.signature ?? (sym.exported ? 'exported' : 'local'),
+              filePath: file.filePath,
+              line: sym.startLine,
+            });
+          }
+          for (const imp of file.imports) {
+            items.push({
+              label: `import "${imp.specifier}" (${imp.kind})`,
+              description: `${file.filePath}:${String(imp.line)}`,
+              detail: `${imp.resolutionStatus}${imp.resolvedPath ? ` → ${imp.resolvedPath}` : ''}`,
+              filePath: file.filePath,
+              line: imp.line,
+            });
+          }
+        }
+
+        if (items.length === 0) {
+          return;
+        }
+
+        const picked = await vscode.window.showQuickPick(items, {
+          placeHolder: `Inspect ${String(stats.totalSymbols)} symbol(s) and ${String(stats.totalImports)} import(s). Select to jump to source.`,
+        });
+        if (!picked) {
+          return;
+        }
+
+        for (const folder of folders) {
+          const fileUri = vscode.Uri.joinPath(folder.uri, picked.filePath);
+          try {
+            await vscode.workspace.fs.stat(fileUri);
+            const doc = await vscode.workspace.openTextDocument(fileUri);
+            const pos = new vscode.Position(Math.max(0, picked.line - 1), 0);
+            await vscode.window.showTextDocument(doc, {
+              selection: new vscode.Range(pos, pos),
+            });
+            return;
+          } catch {
+            // Try next folder
+          }
+        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        app.logger.error('Source code analysis command failed', { error: message });
+        await vscode.window.showErrorMessage(`Aegus: Source code analysis failed — ${message}`);
+      }
+    }
+  );
+
   return [
     openDashboard,
     showStatus,
@@ -341,5 +471,6 @@ export function registerCommands(
     scanProject,
     showScanStatus,
     detectTechnologies,
+    analyzeSourceCode,
   ];
 }

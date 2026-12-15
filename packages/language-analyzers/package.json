@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@aegus/contracts": "workspace:*",
-    "@aegus/telemetry": "workspace:*"
+    "@aegus/telemetry": "workspace:*",
+    "typescript": "^5.7.2"
   }
 }
