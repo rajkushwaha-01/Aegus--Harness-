@@ -38,6 +38,9 @@ importers:
       '@aegus/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@aegus/language-analyzers':
+        specifier: workspace:*
+        version: link:../../packages/language-analyzers
       '@aegus/project-scanner':
         specifier: workspace:*
         version: link:../../packages/project-scanner
@@ -56,6 +59,15 @@ importers:
         version: 3.25.76
 
   packages/core:
+    dependencies:
+      '@aegus/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@aegus/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
+
+  packages/language-analyzers:
     dependencies:
       '@aegus/contracts':
         specifier: workspace:*

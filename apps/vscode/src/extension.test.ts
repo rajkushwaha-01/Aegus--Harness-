@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => {
   const showInformationMessage = vi.fn(() => Promise.resolve(undefined));
   const showWarningMessage = vi.fn(() => Promise.resolve(undefined));
   const showErrorMessage = vi.fn(() => Promise.resolve(undefined));
+  const showQuickPick = vi.fn((items: unknown[]) => Promise.resolve(items[0]));
   const openTextDocument = vi.fn(() => Promise.resolve({ uri: 'doc' }));
   const showTextDocument = vi.fn(() => Promise.resolve(undefined));
   const stat = vi.fn(() => Promise.resolve({ type: 1 }));
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => {
     showInformationMessage,
     showWarningMessage,
     showErrorMessage,
+    showQuickPick,
     openTextDocument,
     showTextDocument,
     stat,
@@ -58,6 +60,7 @@ vi.mock('vscode', () => ({
     showInformationMessage: mocks.showInformationMessage,
     showWarningMessage: mocks.showWarningMessage,
     showErrorMessage: mocks.showErrorMessage,
+    showQuickPick: mocks.showQuickPick,
     showTextDocument: mocks.showTextDocument,
   },
   workspace: {
@@ -99,6 +102,7 @@ describe('Aegus VS Code Extension', () => {
     expect(mocks.registeredCommands.has('aegus.showArchitecture')).toBe(true);
     expect(mocks.registeredCommands.has('aegus.scanProject')).toBe(true);
     expect(mocks.registeredCommands.has('aegus.showScanStatus')).toBe(true);
+    expect(mocks.registeredCommands.has('aegus.detectTechnologies')).toBe(true);
 
     // Execute aegus.openDashboard
     mocks.registeredCommands.get('aegus.openDashboard')?.();
@@ -126,6 +130,10 @@ describe('Aegus VS Code Extension', () => {
     expect(mocks.showInformationMessage).toHaveBeenCalledWith(
       expect.stringContaining('Aegus Scan')
     );
+
+    // Execute aegus.detectTechnologies
+    await mocks.registeredCommands.get('aegus.detectTechnologies')?.();
+    expect(mocks.showQuickPick).toHaveBeenCalledTimes(2);
 
     // Deactivate
     await deactivate();

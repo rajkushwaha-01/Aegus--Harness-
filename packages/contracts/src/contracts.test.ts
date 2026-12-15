@@ -7,6 +7,7 @@ import {
   ProjectSnapshotSchema,
   ScanInputSchema,
   ScanResultSchema,
+  TechnologyDetectionResultSchema,
 } from './index.js';
 
 describe('@aegus/contracts', () => {
@@ -206,6 +207,75 @@ describe('@aegus/contracts', () => {
         status: 'completed',
       });
       expect(valid.success).toBe(true);
+    });
+  });
+
+  describe('TechnologyDetectionResultSchema', () => {
+    it('validates confidence bounds and requires non-empty evidence', () => {
+      const valid = TechnologyDetectionResultSchema.safeParse({
+        workspaceId: 'ws-1',
+        scanId: 'scan-1',
+        detectedAt: '2026-12-15T12:00:00.000Z',
+        languages: [
+          {
+            technologyId: 'typescript',
+            displayName: 'TypeScript',
+            category: 'language',
+            ecosystem: 'javascript',
+            confidence: 0.9,
+            evidence: [
+              {
+                sourcePath: 'src/index.ts',
+                evidenceType: 'file_extension',
+                description: 'Detected .ts source files',
+                observedValue: '.ts (3 files)',
+              },
+            ],
+            detectionMethod: 'deterministic_extension',
+            languageKind: 'programming',
+            fileCount: 3,
+            totalBytes: 512,
+            isPrimary: true,
+          },
+        ],
+        frameworks: [],
+        libraries: [],
+        packageManagers: [],
+        buildTools: [],
+        configurations: [],
+        warnings: [],
+        status: 'completed',
+      });
+      expect(valid.success).toBe(true);
+
+      const invalidConfidence = TechnologyDetectionResultSchema.safeParse({
+        workspaceId: 'ws-1',
+        scanId: 'scan-1',
+        detectedAt: '2026-12-15T12:00:00.000Z',
+        languages: [
+          {
+            technologyId: 'typescript',
+            displayName: 'TypeScript',
+            category: 'language',
+            ecosystem: 'javascript',
+            confidence: 1.5,
+            evidence: [],
+            detectionMethod: 'deterministic_extension',
+            languageKind: 'programming',
+            fileCount: 1,
+            totalBytes: 10,
+            isPrimary: true,
+          },
+        ],
+        frameworks: [],
+        libraries: [],
+        packageManagers: [],
+        buildTools: [],
+        configurations: [],
+        warnings: [],
+        status: 'completed',
+      });
+      expect(invalidConfidence.success).toBe(false);
     });
   });
 });

@@ -38,6 +38,10 @@
       {
         "command": "aegus.showScanStatus",
         "title": "Aegus: Show Scan Status"
+      },
+      {
+        "command": "aegus.detectTechnologies",
+        "title": "Aegus: Detect Technologies"
       }
     ]
   },
@@ -49,6 +53,7 @@
   "dependencies": {
     "@aegus/contracts": "workspace:*",
     "@aegus/core": "workspace:*",
+    "@aegus/language-analyzers": "workspace:*",
     "@aegus/project-scanner": "workspace:*",
     "@aegus/telemetry": "workspace:*"
   },

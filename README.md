@@ -2,8 +2,8 @@
 
 **Aegus** is an open-source, local-first AI-assisted software engineering control plane for Visual Studio Code.
 
-> **Project Status:** **Phase 2 — Deterministic Workspace Scanner (Implemented).**
-> Aegus now includes a deterministic, offline, LLM-free workspace scanner (`@aegus/project-scanner`) integrated into the VS Code extension (`aegus.scanProject` and `aegus.showScanStatus`), alongside `@aegus/contracts`, `@aegus/core`, and `@aegus/telemetry`. Language/framework detection, AST parsing, project graph generation, controlled execution, and verification are planned for subsequent phases.
+> **Project Status:** **Phase 3 — Language & Framework Detection Engine (Implemented).**
+> Aegus now includes deterministic workspace scanning (`@aegus/project-scanner`) and registry-driven language, framework, library, package manager, build tool, and configuration detection (`@aegus/language-analyzers`), integrated into VS Code (`aegus.scanProject`, `aegus.showScanStatus`, `aegus.detectTechnologies`). AST parsing, project graph generation, controlled execution, and verification are planned for subsequent phases.
 
 ---
 
@@ -133,7 +133,7 @@ npm install -g pnpm
 
 ### Current Phase
 
-Phase 2 (Deterministic Workspace Scanner) is implemented. You can install dependencies, build, typecheck, lint, and run tests from the repository root:
+Phase 3 (Language & Framework Detection Engine) is implemented. You can install dependencies, build, typecheck, lint, and run tests from the repository root:
 
 ```bash
 pnpm install

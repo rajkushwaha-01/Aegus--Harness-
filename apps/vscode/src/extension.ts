@@ -1,4 +1,5 @@
 import { AegusApplication } from '@aegus/core';
+import { DeterministicTechnologyDetector } from '@aegus/language-analyzers';
 import { WorkspaceScanner } from '@aegus/project-scanner';
 import { createLogger } from '@aegus/telemetry';
 import * as vscode from 'vscode';
@@ -26,6 +27,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const scanner = new WorkspaceScanner(logger.child('project-scanner'));
   app.registerDisposable(scanner);
 
+  const detector = new DeterministicTechnologyDetector({
+    logger: logger.child('language-analyzers'),
+  });
+
   const unsubscribeInit = app.events.subscribe('aegus.initialized', (payload) => {
     logger.info('Lifecycle event received: aegus.initialized', {
       timestamp: payload.timestamp,
@@ -38,7 +43,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
   });
 
-  const commandDisposables = registerCommands(app, scanner);
+  const commandDisposables = registerCommands(app, scanner, detector);
   context.subscriptions.push(...commandDisposables);
 
   await app.initialize();

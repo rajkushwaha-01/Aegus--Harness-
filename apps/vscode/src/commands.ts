@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { ScanResult } from '@aegus/contracts';
+import type { DetectionEvidence, ScanResult } from '@aegus/contracts';
 import type { AegusApplication } from '@aegus/core';
+import type { TechnologyDetector } from '@aegus/language-analyzers';
 import type { ProjectScanner } from '@aegus/project-scanner';
 import * as vscode from 'vscode';
 
@@ -62,7 +63,8 @@ function renderDashboardHtml(app: AegusApplication): string {
  */
 export function registerCommands(
   app: AegusApplication,
-  scanner: ProjectScanner
+  scanner: ProjectScanner,
+  detector: TechnologyDetector
 ): vscode.Disposable[] {
   let lastScanId: string | undefined;
   let lastScanResult: ScanResult | undefined;
@@ -204,5 +206,140 @@ export function registerCommands(
     await vscode.window.showInformationMessage(`Aegus Scan (${status.scanId}): ${summary}`);
   });
 
-  return [openDashboard, showStatus, showArchitecture, scanProject, showScanStatus];
+  const detectTechnologies = vscode.commands.registerCommand(
+    'aegus.detectTechnologies',
+    async () => {
+      const folders = vscode.workspace.workspaceFolders;
+      if (!folders || folders.length === 0) {
+        await vscode.window.showWarningMessage(
+          'Aegus: Open at least one workspace folder before detecting technologies.'
+        );
+        return;
+      }
+
+      const workspaceRoots = folders.map((f) => f.uri.fsPath);
+      const scanId = randomUUID();
+
+      try {
+        const detectionResult = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: 'Aegus: Detecting Technologies',
+            cancellable: true,
+          },
+          async (progress, token) => {
+            const cancelSub = token.onCancellationRequested(() => {
+              void scanner.cancel(scanId);
+            });
+
+            try {
+              progress.report({ message: 'Scanning workspace files...' });
+              const scanResult = await scanner.scan(
+                { workspaceRoots },
+                {
+                  scanId,
+                  onProgress: (info) => {
+                    progress.report({
+                      message: `Scanning (${String(info.filesAnalyzed)}/${String(info.filesDiscovered)} files)`,
+                    });
+                  },
+                }
+              );
+
+              progress.report({ message: 'Analyzing manifests and extensions...' });
+              return await detector.detect({ scanResult });
+            } finally {
+              cancelSub.dispose();
+            }
+          }
+        );
+
+        if (detectionResult.warnings.length > 0) {
+          const warningSummary = detectionResult.warnings.map((w) => w.message).join('; ');
+          await vscode.window.showWarningMessage(
+            `Aegus: Detection completed with ${String(detectionResult.warnings.length)} warning(s): ${warningSummary}`
+          );
+        }
+
+        const detections = [
+          ...detectionResult.languages,
+          ...detectionResult.frameworks,
+          ...detectionResult.libraries,
+          ...detectionResult.packageManagers,
+          ...detectionResult.buildTools,
+          ...detectionResult.configurations,
+        ];
+
+        if (detections.length === 0) {
+          await vscode.window.showInformationMessage(
+            'Aegus: No supported technologies detected in this workspace.'
+          );
+          return;
+        }
+
+        interface DetectionPickItem extends vscode.QuickPickItem {
+          readonly evidenceList: readonly DetectionEvidence[];
+        }
+
+        const items: DetectionPickItem[] = detections.map((det) => ({
+          label: `${det.displayName} (${det.category})`,
+          description: `Confidence: ${String(Math.round(det.confidence * 100))}% • ${det.ecosystem}`,
+          detail: `${String(det.evidence.length)} evidence item(s) • ${det.detectionMethod}`,
+          evidenceList: det.evidence,
+        }));
+
+        const selected = await vscode.window.showQuickPick(items, {
+          placeHolder: `Detected ${String(detectionResult.languages.length)} language(s) and ${String(detectionResult.frameworks.length)} framework(s). Select an item to inspect evidence.`,
+        });
+
+        if (!selected) {
+          return;
+        }
+
+        interface EvidencePickItem extends vscode.QuickPickItem {
+          readonly sourcePath: string;
+        }
+
+        const evidenceItems: EvidencePickItem[] = selected.evidenceList.map((ev) => ({
+          label: ev.sourcePath,
+          description: ev.evidenceType,
+          detail: `${ev.description} (${ev.observedValue})`,
+          sourcePath: ev.sourcePath,
+        }));
+
+        const selectedEvidence = await vscode.window.showQuickPick(evidenceItems, {
+          placeHolder: `Evidence for ${selected.label}. Select a file to open it.`,
+        });
+
+        if (!selectedEvidence) {
+          return;
+        }
+
+        for (const folder of folders) {
+          const fileUri = vscode.Uri.joinPath(folder.uri, selectedEvidence.sourcePath);
+          try {
+            await vscode.workspace.fs.stat(fileUri);
+            const doc = await vscode.workspace.openTextDocument(fileUri);
+            await vscode.window.showTextDocument(doc);
+            return;
+          } catch {
+            // Try next workspace folder
+          }
+        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        app.logger.error('Technology detection command failed', { error: message });
+        await vscode.window.showErrorMessage(`Aegus: Technology detection failed — ${message}`);
+      }
+    }
+  );
+
+  return [
+    openDashboard,
+    showStatus,
+    showArchitecture,
+    scanProject,
+    showScanStatus,
+    detectTechnologies,
+  ];
 }
