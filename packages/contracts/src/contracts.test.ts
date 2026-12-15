@@ -5,6 +5,8 @@ import {
   GraphNodeSchema,
   ProjectSchema,
   ProjectSnapshotSchema,
+  ScanInputSchema,
+  ScanResultSchema,
 } from './index.js';
 
 describe('@aegus/contracts', () => {
@@ -143,6 +145,67 @@ describe('@aegus/contracts', () => {
         recoverable: 'yes',
       });
       expect(invalid.success).toBe(false);
+    });
+  });
+
+  describe('Scanner schemas', () => {
+    it('validates ScanInput and rejects empty workspaceRoots', () => {
+      const valid = ScanInputSchema.safeParse({
+        workspaceRoots: ['/workspace/aegus'],
+        maxFiles: 1000,
+        maxDepth: 10,
+        concurrency: 8,
+      });
+      expect(valid.success).toBe(true);
+
+      const invalid = ScanInputSchema.safeParse({
+        workspaceRoots: [],
+      });
+      expect(invalid.success).toBe(false);
+    });
+
+    it('validates ScanResult with analyzed and skipped files', () => {
+      const valid = ScanResultSchema.safeParse({
+        scanId: 'scan-1',
+        startedAt: '2026-12-15T12:00:00.000Z',
+        completedAt: '2026-12-15T12:00:01.000Z',
+        workspaceRoots: ['/workspace/aegus'],
+        files: [
+          {
+            relativePath: 'src/index.ts',
+            name: 'index.ts',
+            extension: '.ts',
+            sizeBytes: 42,
+            modifiedAt: '2026-12-15T12:00:00.000Z',
+            sha256: 'a'.repeat(64),
+            fileType: 'regular',
+            status: 'analyzed',
+          },
+          {
+            relativePath: 'large.bin',
+            name: 'large.bin',
+            extension: '.bin',
+            sizeBytes: 10_000_000,
+            modifiedAt: '2026-12-15T12:00:00.000Z',
+            sha256: null,
+            fileType: 'oversized',
+            status: 'skipped',
+          },
+        ],
+        directories: [{ relativePath: 'src', name: 'src', depth: 1 }],
+        statistics: {
+          filesDiscovered: 2,
+          filesAnalyzed: 1,
+          filesSkipped: 1,
+          filesExcluded: 0,
+          directoriesDiscovered: 1,
+          bytesAnalyzed: 42,
+          durationMs: 12,
+        },
+        warnings: [],
+        status: 'completed',
+      });
+      expect(valid.success).toBe(true);
     });
   });
 });

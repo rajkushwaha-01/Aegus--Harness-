@@ -41,3 +41,28 @@ export {
   type FileChangedPayload,
   type AegusEventMap,
 } from './events.js';
+
+export {
+  ScanInputSchema,
+  ScannedFileStatusSchema,
+  ScannedFileTypeSchema,
+  ScannedFileSchema,
+  ScannedDirectorySchema,
+  ScanWarningSeveritySchema,
+  ScanWarningSchema,
+  ScanStatisticsSchema,
+  ScanResultStatusSchema,
+  ScanResultSchema,
+  ScanStatusSchema,
+  type ScanInput,
+  type ScannedFileStatus,
+  type ScannedFileType,
+  type ScannedFile,
+  type ScannedDirectory,
+  type ScanWarningSeverity,
+  type ScanWarning,
+  type ScanStatistics,
+  type ScanResultStatus,
+  type ScanResult,
+  type ScanStatus,
+} from './scanner.js';
