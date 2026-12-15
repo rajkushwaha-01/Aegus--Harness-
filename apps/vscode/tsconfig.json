@@ -8,6 +8,7 @@
   "references": [
     { "path": "../../packages/contracts" },
     { "path": "../../packages/core" },
+    { "path": "../../packages/project-scanner" },
     { "path": "../../packages/telemetry" }
   ],
   "include": ["src/**/*.ts"],

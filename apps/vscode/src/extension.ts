@@ -1,4 +1,5 @@
 import { AegusApplication } from '@aegus/core';
+import { WorkspaceScanner } from '@aegus/project-scanner';
 import { createLogger } from '@aegus/telemetry';
 import * as vscode from 'vscode';
 import { registerCommands } from './commands.js';
@@ -22,6 +23,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const app = new AegusApplication({ logger });
   activeApplication = app;
 
+  const scanner = new WorkspaceScanner(logger.child('project-scanner'));
+  app.registerDisposable(scanner);
+
   const unsubscribeInit = app.events.subscribe('aegus.initialized', (payload) => {
     logger.info('Lifecycle event received: aegus.initialized', {
       timestamp: payload.timestamp,
@@ -34,7 +38,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
   });
 
-  const commandDisposables = registerCommands(app);
+  const commandDisposables = registerCommands(app, scanner);
   context.subscriptions.push(...commandDisposables);
 
   await app.initialize();

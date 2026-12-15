@@ -143,8 +143,8 @@ export class IgnoreEngine {
   private readonly userIncludeRules: readonly CompiledGitignoreRule[];
 
   public constructor(options: {
-    readonly exclude?: readonly string[];
-    readonly include?: readonly string[];
+    readonly exclude?: readonly string[] | undefined;
+    readonly include?: readonly string[] | undefined;
   } = {}) {
     this.aegusRules = AEGUS_EXCLUDED_PATHS.map(compileRule).filter(
       (r): r is CompiledGitignoreRule => r !== null

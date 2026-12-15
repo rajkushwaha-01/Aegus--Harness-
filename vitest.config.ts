@@ -7,6 +7,7 @@ export default defineConfig({
       '@aegus/contracts': resolve(__dirname, 'packages/contracts/src/index.ts'),
       '@aegus/telemetry': resolve(__dirname, 'packages/telemetry/src/index.ts'),
       '@aegus/core': resolve(__dirname, 'packages/core/src/index.ts'),
+      '@aegus/project-scanner': resolve(__dirname, 'packages/project-scanner/src/index.ts'),
     },
   },
   test: {

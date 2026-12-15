@@ -28,7 +28,7 @@ export function toErrorMessage(error: unknown): string {
  */
 export function getErrnoCode(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code: unknown }).code;
+    const code = error.code;
     if (typeof code === 'string') {
       return code;
     }

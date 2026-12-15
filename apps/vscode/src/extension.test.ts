@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => {
   const appendLine = vi.fn();
   const showInformationMessage = vi.fn(() => Promise.resolve(undefined));
   const showWarningMessage = vi.fn(() => Promise.resolve(undefined));
+  const showErrorMessage = vi.fn(() => Promise.resolve(undefined));
   const openTextDocument = vi.fn(() => Promise.resolve({ uri: 'doc' }));
   const showTextDocument = vi.fn(() => Promise.resolve(undefined));
   const stat = vi.fn(() => Promise.resolve({ type: 1 }));
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => {
     appendLine,
     showInformationMessage,
     showWarningMessage,
+    showErrorMessage,
     openTextDocument,
     showTextDocument,
     stat,
@@ -24,6 +26,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('vscode', () => ({
   ViewColumn: { One: 1 },
+  ProgressLocation: { Notification: 15 },
   Uri: {
     joinPath: (base: { fsPath: string }, ...segments: string[]) => ({
       fsPath: [base.fsPath, ...segments].join('/'),
@@ -39,12 +42,26 @@ vi.mock('vscode', () => ({
       mocks.createdPanels.push(panel);
       return panel;
     }),
+    withProgress: vi.fn(
+      async (
+        _options: unknown,
+        task: (
+          progress: { report: (v: unknown) => void },
+          token: { onCancellationRequested: (cb: () => void) => { dispose: () => void } }
+        ) => Promise<unknown>
+      ) =>
+        task(
+          { report: vi.fn() },
+          { onCancellationRequested: vi.fn(() => ({ dispose: vi.fn() })) }
+        )
+    ),
     showInformationMessage: mocks.showInformationMessage,
     showWarningMessage: mocks.showWarningMessage,
+    showErrorMessage: mocks.showErrorMessage,
     showTextDocument: mocks.showTextDocument,
   },
   workspace: {
-    workspaceFolders: [{ uri: { fsPath: '/workspace/aegus' } }],
+    workspaceFolders: [{ uri: { fsPath: `${process.cwd()}/fixtures/react-vite` } }],
     fs: {
       stat: mocks.stat,
     },
@@ -80,6 +97,8 @@ describe('Aegus VS Code Extension', () => {
     expect(mocks.registeredCommands.has('aegus.openDashboard')).toBe(true);
     expect(mocks.registeredCommands.has('aegus.showStatus')).toBe(true);
     expect(mocks.registeredCommands.has('aegus.showArchitecture')).toBe(true);
+    expect(mocks.registeredCommands.has('aegus.scanProject')).toBe(true);
+    expect(mocks.registeredCommands.has('aegus.showScanStatus')).toBe(true);
 
     // Execute aegus.openDashboard
     mocks.registeredCommands.get('aegus.openDashboard')?.();
@@ -97,6 +116,16 @@ describe('Aegus VS Code Extension', () => {
     await mocks.registeredCommands.get('aegus.showArchitecture')?.();
     expect(mocks.openTextDocument).toHaveBeenCalledTimes(1);
     expect(mocks.showTextDocument).toHaveBeenCalledTimes(1);
+
+    // Execute aegus.scanProject & aegus.showScanStatus
+    await mocks.registeredCommands.get('aegus.scanProject')?.();
+    expect(mocks.showInformationMessage).toHaveBeenCalledWith(
+      expect.stringContaining('Scan completed')
+    );
+    await mocks.registeredCommands.get('aegus.showScanStatus')?.();
+    expect(mocks.showInformationMessage).toHaveBeenCalledWith(
+      expect.stringContaining('Aegus Scan')
+    );
 
     // Deactivate
     await deactivate();

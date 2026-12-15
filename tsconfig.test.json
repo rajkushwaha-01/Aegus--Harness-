@@ -5,7 +5,8 @@
     "paths": {
       "@aegus/contracts": ["./packages/contracts/src/index.ts"],
       "@aegus/telemetry": ["./packages/telemetry/src/index.ts"],
-      "@aegus/core": ["./packages/core/src/index.ts"]
+      "@aegus/core": ["./packages/core/src/index.ts"],
+      "@aegus/project-scanner": ["./packages/project-scanner/src/index.ts"]
     }
   },
   "include": [

@@ -30,6 +30,14 @@
       {
         "command": "aegus.showArchitecture",
         "title": "Aegus: Show Architecture"
+      },
+      {
+        "command": "aegus.scanProject",
+        "title": "Aegus: Scan Project"
+      },
+      {
+        "command": "aegus.showScanStatus",
+        "title": "Aegus: Show Scan Status"
       }
     ]
   },
@@ -41,6 +49,7 @@
   "dependencies": {
     "@aegus/contracts": "workspace:*",
     "@aegus/core": "workspace:*",
+    "@aegus/project-scanner": "workspace:*",
     "@aegus/telemetry": "workspace:*"
   },
   "devDependencies": {
