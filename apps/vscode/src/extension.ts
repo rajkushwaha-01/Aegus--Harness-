@@ -50,7 +50,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
   });
 
-  const commandDisposables = registerCommands(app, scanner, detector, sourceAnalyzer);
+  const commandDisposables = registerCommands(
+    app,
+    scanner,
+    detector,
+    sourceAnalyzer,
+    context.extensionUri
+  );
   context.subscriptions.push(...commandDisposables);
 
   await app.initialize();

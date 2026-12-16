@@ -65,7 +65,8 @@ export function registerCommands(
   app: AegusApplication,
   scanner: ProjectScanner,
   detector: TechnologyDetector,
-  sourceAnalyzer: SourceCodeAnalyzer
+  sourceAnalyzer: SourceCodeAnalyzer,
+  extensionUri: vscode.Uri
 ): vscode.Disposable[] {
   let lastScanId: string | undefined;
   let lastScanResult: ScanResult | undefined;
@@ -90,35 +91,29 @@ export function registerCommands(
   });
 
   const showArchitecture = vscode.commands.registerCommand('aegus.showArchitecture', async () => {
-    const folders = vscode.workspace.workspaceFolders;
-    if (!folders || folders.length === 0) {
-      await vscode.window.showWarningMessage(
-        'Aegus: Open the Aegus repository workspace to view architecture documentation.'
-      );
-      return;
-    }
-
-    for (const folder of folders) {
-      const candidate = vscode.Uri.joinPath(
-        folder.uri,
-        'docs',
-        'architecture',
-        'system-overview.md'
-      );
-      try {
-        await vscode.workspace.fs.stat(candidate);
-        const doc = await vscode.workspace.openTextDocument(candidate);
-        await vscode.window.showTextDocument(doc);
-        app.logger.info('Opened architecture documentation', { path: candidate.fsPath });
-        return;
-      } catch {
-        // Check next workspace folder if present
-      }
-    }
-
-    await vscode.window.showWarningMessage(
-      'Aegus: Could not find docs/architecture/system-overview.md in the current workspace.'
+    const docUri = vscode.Uri.joinPath(
+      extensionUri,
+      'dist',
+      'docs',
+      'architecture',
+      'system-overview.md'
     );
+
+    try {
+      await vscode.workspace.fs.stat(docUri);
+      const doc = await vscode.workspace.openTextDocument(docUri);
+      await vscode.window.showTextDocument(doc);
+      app.logger.info('Opened architecture documentation', { path: docUri.fsPath });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      app.logger.error('Failed to open bundled architecture documentation', {
+        path: docUri.fsPath,
+        error: message,
+      });
+      await vscode.window.showErrorMessage(
+        'Aegus architecture documentation is unavailable in this installation.'
+      );
+    }
   });
 
   const scanProject = vscode.commands.registerCommand('aegus.scanProject', async () => {

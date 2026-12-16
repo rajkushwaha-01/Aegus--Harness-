@@ -15,7 +15,7 @@
     "url": "https://github.com/aegus-dev/aegus.git"
   },
   "scripts": {
-    "build": "tsc -b apps/vscode",
+    "build": "tsc -b apps/vscode && node apps/vscode/scripts/copy-docs.mjs",
     "typecheck": "tsc --noEmit -p packages/contracts/tsconfig.json && tsc --noEmit -p packages/telemetry/tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/project-scanner/tsconfig.json && tsc --noEmit -p packages/language-analyzers/tsconfig.json && tsc --noEmit -p apps/vscode/tsconfig.json",
     "test": "vitest run",
     "lint": "eslint .",

@@ -104,7 +104,10 @@ describe('Aegus VS Code Extension', () => {
 
   it('activates, initializes AegusApplication, registers 3 commands, and deactivates cleanly', async () => {
     const subscriptions: Array<{ dispose(): unknown }> = [];
-    const fakeContext = { subscriptions } as unknown as Parameters<typeof activate>[0];
+    const fakeContext = {
+      subscriptions,
+      extensionUri: { fsPath: '/extensions/aegus-extension' },
+    } as unknown as Parameters<typeof activate>[0];
 
     await activate(fakeContext);
 
@@ -169,7 +172,10 @@ describe('Aegus VS Code Extension', () => {
     const declaredIds = (manifest.contributes?.commands ?? []).map((c) => c.command).sort();
 
     const subscriptions: Array<{ dispose(): unknown }> = [];
-    const fakeContext = { subscriptions } as unknown as Parameters<typeof activate>[0];
+    const fakeContext = {
+      subscriptions,
+      extensionUri: { fsPath: '/extensions/aegus-extension' },
+    } as unknown as Parameters<typeof activate>[0];
 
     await activate(fakeContext);
 
@@ -177,5 +183,41 @@ describe('Aegus VS Code Extension', () => {
     expect(registeredIds).toEqual(declaredIds);
     // outputChannel + 7 command disposables
     expect(subscriptions.length).toBeGreaterThanOrEqual(declaredIds.length + 1);
+  });
+
+  it('resolves architecture documentation from extensionUri even when workspace root differs', async () => {
+    const subscriptions: Array<{ dispose(): unknown }> = [];
+    const extensionUri = { fsPath: '/installed/extensions/aegus-0.1.0' };
+    const fakeContext = {
+      subscriptions,
+      extensionUri,
+    } as unknown as Parameters<typeof activate>[0];
+
+    await activate(fakeContext);
+    await mocks.registeredCommands.get('aegus.showArchitecture')?.();
+
+    const expectedPath = '/installed/extensions/aegus-0.1.0/dist/docs/architecture/system-overview.md';
+    expect(mocks.stat).toHaveBeenCalledWith({ fsPath: expectedPath });
+    expect(mocks.openTextDocument).toHaveBeenCalledWith({ fsPath: expectedPath });
+    expect(mocks.showTextDocument).toHaveBeenCalledTimes(1);
+    expect(mocks.showErrorMessage).not.toHaveBeenCalled();
+  });
+
+  it('displays installation-level error when bundled architecture documentation is missing', async () => {
+    mocks.stat.mockRejectedValueOnce(new Error('ENOENT'));
+
+    const subscriptions: Array<{ dispose(): unknown }> = [];
+    const fakeContext = {
+      subscriptions,
+      extensionUri: { fsPath: '/installed/extensions/aegus-0.1.0' },
+    } as unknown as Parameters<typeof activate>[0];
+
+    await activate(fakeContext);
+    await mocks.registeredCommands.get('aegus.showArchitecture')?.();
+
+    expect(mocks.showErrorMessage).toHaveBeenCalledWith(
+      'Aegus architecture documentation is unavailable in this installation.'
+    );
+    expect(mocks.openTextDocument).not.toHaveBeenCalled();
   });
 });
