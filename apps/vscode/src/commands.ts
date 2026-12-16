@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { DetectionEvidence, ScanResult } from '@aegus/contracts';
+import path from 'node:path';
+import type {
+  DetectionEvidence,
+  ScanResult,
+  SourceAnalysisResult,
+  TechnologyDetectionResult,
+} from '@aegus/contracts';
 import type { AegusApplication } from '@aegus/core';
 import type { SourceCodeAnalyzer, TechnologyDetector } from '@aegus/language-analyzers';
 import type { ProjectScanner } from '@aegus/project-scanner';
 import * as vscode from 'vscode';
+import type { ArchitectureTreeDataProvider } from './architecture-tree.js';
 
 function renderDashboardHtml(app: AegusApplication): string {
   const status = app.getStatus();
@@ -58,18 +65,44 @@ function renderDashboardHtml(app: AegusApplication): string {
 </html>`;
 }
 
+function areRootsMatching(
+  folders: readonly vscode.WorkspaceFolder[],
+  scanResult: ScanResult
+): boolean {
+  if (folders.length !== scanResult.workspaceRoots.length) {
+    return false;
+  }
+  const current = folders.map((f) => path.resolve(f.uri.fsPath)).sort();
+  const scanned = scanResult.workspaceRoots.map((r) => path.resolve(r)).sort();
+  return current.every((val, idx) => val === scanned[idx]);
+}
+
 /**
- * Registers all Phase 1 VS Code commands and returns their disposables.
+ * Registers all VS Code commands and returns their disposables.
  */
 export function registerCommands(
   app: AegusApplication,
   scanner: ProjectScanner,
   detector: TechnologyDetector,
   sourceAnalyzer: SourceCodeAnalyzer,
-  extensionUri: vscode.Uri
+  architectureTree: ArchitectureTreeDataProvider
 ): vscode.Disposable[] {
   let lastScanId: string | undefined;
   let lastScanResult: ScanResult | undefined;
+  let lastDetectionResult: TechnologyDetectionResult | undefined;
+  let lastSourceAnalysisResult: SourceAnalysisResult | undefined;
+
+  const workspaceChangeSub = vscode.workspace.onDidChangeWorkspaceFolders(() => {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    const isStale = lastScanResult ? !areRootsMatching(folders, lastScanResult) : false;
+    architectureTree.update({
+      workspaceFolders: folders,
+      scanResult: lastScanResult,
+      detectionResult: lastDetectionResult,
+      sourceAnalysisResult: lastSourceAnalysisResult,
+      isStale,
+    });
+  });
   const openDashboard = vscode.commands.registerCommand('aegus.openDashboard', () => {
     const panel = vscode.window.createWebviewPanel(
       'aegus.dashboard',
@@ -90,31 +123,114 @@ export function registerCommands(
     await vscode.window.showInformationMessage(`Aegus — ${details}`);
   });
 
-  const showArchitecture = vscode.commands.registerCommand('aegus.showArchitecture', async () => {
-    const docUri = vscode.Uri.joinPath(
-      extensionUri,
-      'dist',
-      'docs',
-      'architecture',
-      'system-overview.md'
-    );
+  async function runArchitectureScan(forceRefresh: boolean): Promise<void> {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders || folders.length === 0) {
+      architectureTree.update({
+        workspaceFolders: [],
+        scanResult: undefined,
+      });
+      await vscode.window.showWarningMessage(
+        'Aegus: Open at least one workspace folder to inspect its architecture.'
+      );
+      return;
+    }
+
+    const canReuse =
+      !forceRefresh &&
+      lastScanResult !== undefined &&
+      (lastScanResult.status === 'completed' || lastScanResult.status === 'partial') &&
+      areRootsMatching(folders, lastScanResult);
+
+    if (canReuse && lastScanResult) {
+      architectureTree.update({
+        workspaceFolders: folders,
+        scanResult: lastScanResult,
+        detectionResult: lastDetectionResult,
+        isStale: false,
+      });
+      await vscode.commands.executeCommand('aegus.architectureView.focus');
+      return;
+    }
+
+    const scanId = randomUUID();
+    lastScanId = scanId;
+    const workspaceRoots = folders.map((f) => f.uri.fsPath);
 
     try {
-      await vscode.workspace.fs.stat(docUri);
-      const doc = await vscode.workspace.openTextDocument(docUri);
-      await vscode.window.showTextDocument(doc);
-      app.logger.info('Opened architecture documentation', { path: docUri.fsPath });
+      const outcome = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'Aegus: Building Project Architecture',
+          cancellable: true,
+        },
+        async (progress, token) => {
+          const cancelSub = token.onCancellationRequested(() => {
+            void scanner.cancel(scanId);
+          });
+
+          try {
+            progress.report({ message: 'Scanning workspace...' });
+            const scanResult = await scanner.scan(
+              { workspaceRoots },
+              {
+                scanId,
+                onProgress: (info) => {
+                  progress.report({
+                    message: `${info.phase} (${String(info.filesAnalyzed)}/${String(info.filesDiscovered)} files)`,
+                  });
+                },
+              }
+            );
+
+            let detectionResult: TechnologyDetectionResult | undefined;
+            if (scanResult.status === 'completed' || scanResult.status === 'partial') {
+              progress.report({ message: 'Detecting languages and frameworks...' });
+              detectionResult = await detector.detect({ scanResult });
+            }
+
+            return { scanResult, detectionResult };
+          } finally {
+            cancelSub.dispose();
+          }
+        }
+      );
+
+      lastScanResult = outcome.scanResult;
+      lastDetectionResult = outcome.detectionResult;
+
+      architectureTree.update({
+        workspaceFolders: folders,
+        scanResult: outcome.scanResult,
+        detectionResult: outcome.detectionResult,
+        isStale: false,
+      });
+
+      await vscode.commands.executeCommand('aegus.architectureView.focus');
+
+      if (outcome.scanResult.status === 'failed') {
+        const reason = outcome.scanResult.warnings[0]?.message ?? 'Unknown scan error';
+        await vscode.window.showErrorMessage(`Aegus: Architecture scan failed — ${reason}`);
+      } else if (outcome.scanResult.status === 'cancelled') {
+        await vscode.window.showInformationMessage('Aegus: Architecture scan cancelled.');
+      }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      app.logger.error('Failed to open bundled architecture documentation', {
-        path: docUri.fsPath,
-        error: message,
-      });
-      await vscode.window.showErrorMessage(
-        'Aegus architecture documentation is unavailable in this installation.'
-      );
+      app.logger.error('Architecture visualization failed', { error: message });
+      await vscode.window.showErrorMessage(`Aegus: Architecture visualization failed — ${message}`);
     }
+  }
+
+  const showArchitecture = vscode.commands.registerCommand('aegus.showArchitecture', async () => {
+    await runArchitectureScan(false);
   });
+
+  const refreshArchitecture = vscode.commands.registerCommand(
+    'aegus.refreshArchitecture',
+    async () => {
+      await runArchitectureScan(true);
+    }
+  );
 
   const scanProject = vscode.commands.registerCommand('aegus.scanProject', async () => {
     const folders = vscode.workspace.workspaceFolders;
@@ -371,7 +487,7 @@ export function registerCommands(
               await detector.detect({ scanResult });
 
               progress.report({ message: 'Parsing TypeScript/JavaScript ASTs...' });
-              return await sourceAnalyzer.analyze(
+              const result = await sourceAnalyzer.analyze(
                 { scanResult },
                 {
                   signal: controller.signal,
@@ -382,6 +498,15 @@ export function registerCommands(
                   },
                 }
               );
+              lastSourceAnalysisResult = result;
+              architectureTree.update({
+                workspaceFolders: folders,
+                scanResult,
+                detectionResult: lastDetectionResult,
+                sourceAnalysisResult: result,
+                isStale: false,
+              });
+              return result;
             } finally {
               cancelSub.dispose();
             }
@@ -460,9 +585,11 @@ export function registerCommands(
   );
 
   return [
+    workspaceChangeSub,
     openDashboard,
     showStatus,
     showArchitecture,
+    refreshArchitecture,
     scanProject,
     showScanStatus,
     detectTechnologies,

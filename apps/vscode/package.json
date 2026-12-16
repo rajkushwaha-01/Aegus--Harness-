@@ -32,6 +32,11 @@
         "title": "Aegus: Show Architecture"
       },
       {
+        "command": "aegus.refreshArchitecture",
+        "title": "Aegus: Refresh Architecture",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "aegus.scanProject",
         "title": "Aegus: Scan Project"
       },
@@ -47,7 +52,24 @@
         "command": "aegus.analyzeSourceCode",
         "title": "Aegus: Analyze Source Code"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "aegus.architectureView",
+          "name": "Aegus: Project Architecture"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "aegus.refreshArchitecture",
+          "when": "view == aegus.architectureView",
+          "group": "navigation"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "tsc -b && node scripts/copy-docs.mjs",

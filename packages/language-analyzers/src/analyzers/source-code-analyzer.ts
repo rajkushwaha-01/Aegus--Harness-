@@ -110,6 +110,7 @@ export class TypeScriptSourceCodeAnalyzer implements SourceCodeAnalyzer {
     const reader = new SafeFileReader({
       workspaceRoots: scanResult.workspaceRoots,
       maxBytes: maxSourceFileBytes,
+      cacheReads: false,
       warnings: readerWarnings,
     });
 

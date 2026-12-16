@@ -6,6 +6,7 @@ import {
 import { WorkspaceScanner } from '@aegus/project-scanner';
 import { createLogger } from '@aegus/telemetry';
 import * as vscode from 'vscode';
+import { ArchitectureTreeDataProvider } from './architecture-tree.js';
 import { registerCommands } from './commands.js';
 import { createOutputChannelSink } from './output-sink.js';
 
@@ -38,6 +39,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     logger: logger.child('source-analyzer'),
   });
 
+  const architectureTree = new ArchitectureTreeDataProvider(
+    vscode.workspace.workspaceFolders ?? []
+  );
+  context.subscriptions.push(
+    architectureTree,
+    vscode.window.registerTreeDataProvider('aegus.architectureView', architectureTree)
+  );
+
   const unsubscribeInit = app.events.subscribe('aegus.initialized', (payload) => {
     logger.info('Lifecycle event received: aegus.initialized', {
       timestamp: payload.timestamp,
@@ -55,7 +64,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     scanner,
     detector,
     sourceAnalyzer,
-    context.extensionUri
+    architectureTree
   );
   context.subscriptions.push(...commandDisposables);
 

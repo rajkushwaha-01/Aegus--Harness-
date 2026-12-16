@@ -25,6 +25,7 @@ export class SafeFileReader {
   private readonly workspaceRoots: readonly string[];
   private readonly maxBytes: number;
   private readonly cache = new Map<string, string | null>();
+  private readonly cacheReads: boolean;
   private readonly warnings: TechnologyDetectionWarning[];
   private readonly isMultiRoot: boolean;
   private readonly rootLabels: ReadonlyMap<string, string>;
@@ -32,10 +33,12 @@ export class SafeFileReader {
   public constructor(options: {
     readonly workspaceRoots: readonly string[];
     readonly maxBytes?: number;
+    readonly cacheReads?: boolean;
     readonly warnings: TechnologyDetectionWarning[];
   }) {
     this.workspaceRoots = options.workspaceRoots.map((r) => path.resolve(r));
     this.maxBytes = options.maxBytes ?? DEFAULT_MAX_MANIFEST_BYTES;
+    this.cacheReads = options.cacheReads ?? true;
     this.warnings = options.warnings;
     this.isMultiRoot = this.workspaceRoots.length > 1;
 
@@ -86,7 +89,9 @@ export class SafeFileReader {
 
     try {
       const content = await fs.readFile(resolved, 'utf8');
-      this.cache.set(file.relativePath, content);
+      if (this.cacheReads) {
+        this.cache.set(file.relativePath, content);
+      }
       return content;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

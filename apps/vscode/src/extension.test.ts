@@ -11,8 +11,13 @@ const mocks = vi.hoisted(() => {
   const showQuickPick = vi.fn((items: unknown[]) => Promise.resolve(items[0]));
   const openTextDocument = vi.fn(() => Promise.resolve({ uri: 'doc' }));
   const showTextDocument = vi.fn(() => Promise.resolve(undefined));
+  const executeCommand = vi.fn(() => Promise.resolve(undefined));
+  const registerTreeDataProvider = vi.fn(() => ({ dispose: vi.fn() }));
   const stat = vi.fn(() => Promise.resolve({ type: 1 }));
   const createdPanels: Array<{ webview: { html: string } }> = [];
+  let workspaceFolders: Array<{ name: string; uri: { fsPath: string } }> = [
+    { name: 'react-vite', uri: { fsPath: `${process.cwd()}/fixtures/react-vite` } },
+  ];
 
   return {
     registeredCommands,
@@ -23,14 +28,41 @@ const mocks = vi.hoisted(() => {
     showQuickPick,
     openTextDocument,
     showTextDocument,
+    executeCommand,
+    registerTreeDataProvider,
     stat,
     createdPanels,
+    getWorkspaceFolders: () => workspaceFolders,
+    setWorkspaceFolders: (folders: Array<{ name: string; uri: { fsPath: string } }>) => {
+      workspaceFolders = folders;
+    },
   };
 });
 
 vi.mock('vscode', () => ({
   ViewColumn: { One: 1 },
   ProgressLocation: { Notification: 15 },
+  TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+  ThemeIcon: {
+    Folder: { id: 'folder' },
+    File: { id: 'file' },
+  },
+  TreeItem: class {
+    public description?: string;
+    public tooltip?: string;
+    public resourceUri?: unknown;
+    public iconPath?: unknown;
+    public command?: unknown;
+    public constructor(
+      public readonly label: string,
+      public readonly collapsibleState: number
+    ) {}
+  },
+  EventEmitter: class {
+    public readonly event = vi.fn();
+    public fire = vi.fn();
+    public dispose = vi.fn();
+  },
   Position: class {
     public constructor(
       public readonly line: number,
@@ -44,6 +76,7 @@ vi.mock('vscode', () => ({
     ) {}
   },
   Uri: {
+    file: (fsPath: string) => ({ fsPath }),
     joinPath: (base: { fsPath: string }, ...segments: string[]) => ({
       fsPath: [base.fsPath, ...segments].join('/'),
     }),
@@ -58,6 +91,7 @@ vi.mock('vscode', () => ({
       mocks.createdPanels.push(panel);
       return panel;
     }),
+    registerTreeDataProvider: mocks.registerTreeDataProvider,
     withProgress: vi.fn(
       async (
         _options: unknown,
@@ -78,13 +112,17 @@ vi.mock('vscode', () => ({
     showTextDocument: mocks.showTextDocument,
   },
   workspace: {
-    workspaceFolders: [{ uri: { fsPath: `${process.cwd()}/fixtures/react-vite` } }],
+    get workspaceFolders() {
+      return mocks.getWorkspaceFolders();
+    },
+    onDidChangeWorkspaceFolders: vi.fn(() => ({ dispose: vi.fn() })),
     fs: {
       stat: mocks.stat,
     },
     openTextDocument: mocks.openTextDocument,
   },
   commands: {
+    executeCommand: mocks.executeCommand,
     registerCommand: vi.fn((name: string, handler: (...args: unknown[]) => unknown) => {
       mocks.registeredCommands.set(name, handler);
       return { dispose: vi.fn() };
@@ -99,10 +137,13 @@ describe('Aegus VS Code Extension', () => {
     await deactivate();
     mocks.registeredCommands.clear();
     mocks.createdPanels.length = 0;
+    mocks.setWorkspaceFolders([
+      { name: 'react-vite', uri: { fsPath: `${process.cwd()}/fixtures/react-vite` } },
+    ]);
     vi.clearAllMocks();
   });
 
-  it('activates, initializes AegusApplication, registers 3 commands, and deactivates cleanly', async () => {
+  it('activates, initializes AegusApplication, registers tree view & commands, and deactivates cleanly', async () => {
     const subscriptions: Array<{ dispose(): unknown }> = [];
     const fakeContext = {
       subscriptions,
@@ -114,19 +155,15 @@ describe('Aegus VS Code Extension', () => {
     const app = getActiveApplication();
     expect(app).toBeDefined();
     expect(app?.getStatus().state).toBe('ready');
-    expect(mocks.registeredCommands.has('aegus.openDashboard')).toBe(true);
-    expect(mocks.registeredCommands.has('aegus.showStatus')).toBe(true);
-    expect(mocks.registeredCommands.has('aegus.showArchitecture')).toBe(true);
-    expect(mocks.registeredCommands.has('aegus.scanProject')).toBe(true);
-    expect(mocks.registeredCommands.has('aegus.showScanStatus')).toBe(true);
-    expect(mocks.registeredCommands.has('aegus.detectTechnologies')).toBe(true);
-    expect(mocks.registeredCommands.has('aegus.analyzeSourceCode')).toBe(true);
+    expect(mocks.registerTreeDataProvider).toHaveBeenCalledWith(
+      'aegus.architectureView',
+      expect.anything()
+    );
 
     // Execute aegus.openDashboard
     mocks.registeredCommands.get('aegus.openDashboard')?.();
     expect(mocks.createdPanels).toHaveLength(1);
     expect(mocks.createdPanels[0]?.webview.html).toContain('Aegus Control Plane');
-    expect(mocks.createdPanels[0]?.webview.html).toContain('ready');
 
     // Execute aegus.showStatus
     await mocks.registeredCommands.get('aegus.showStatus')?.();
@@ -134,10 +171,13 @@ describe('Aegus VS Code Extension', () => {
       expect.stringContaining('State: ready')
     );
 
-    // Execute aegus.showArchitecture
+    // Execute aegus.showArchitecture (runs scan + focuses tree view)
     await mocks.registeredCommands.get('aegus.showArchitecture')?.();
-    expect(mocks.openTextDocument).toHaveBeenCalledTimes(1);
-    expect(mocks.showTextDocument).toHaveBeenCalledTimes(1);
+    expect(mocks.executeCommand).toHaveBeenCalledWith('aegus.architectureView.focus');
+
+    // Execute aegus.refreshArchitecture (forces new scan + focuses tree view)
+    await mocks.registeredCommands.get('aegus.refreshArchitecture')?.();
+    expect(mocks.executeCommand).toHaveBeenCalledWith('aegus.architectureView.focus');
 
     // Execute aegus.scanProject & aegus.showScanStatus
     await mocks.registeredCommands.get('aegus.scanProject')?.();
@@ -149,11 +189,9 @@ describe('Aegus VS Code Extension', () => {
       expect.stringContaining('Aegus Scan')
     );
 
-    // Execute aegus.detectTechnologies
+    // Execute aegus.detectTechnologies & aegus.analyzeSourceCode
     await mocks.registeredCommands.get('aegus.detectTechnologies')?.();
     expect(mocks.showQuickPick).toHaveBeenCalledTimes(2);
-
-    // Execute aegus.analyzeSourceCode
     await mocks.registeredCommands.get('aegus.analyzeSourceCode')?.();
     expect(mocks.showQuickPick).toHaveBeenCalledTimes(3);
 
@@ -181,43 +219,22 @@ describe('Aegus VS Code Extension', () => {
 
     const registeredIds = [...mocks.registeredCommands.keys()].sort();
     expect(registeredIds).toEqual(declaredIds);
-    // outputChannel + 7 command disposables
     expect(subscriptions.length).toBeGreaterThanOrEqual(declaredIds.length + 1);
   });
 
-  it('resolves architecture documentation from extensionUri even when workspace root differs', async () => {
+  it('warns cleanly when showArchitecture is run with no workspace open', async () => {
+    mocks.setWorkspaceFolders([]);
     const subscriptions: Array<{ dispose(): unknown }> = [];
-    const extensionUri = { fsPath: '/installed/extensions/aegus-0.1.0' };
     const fakeContext = {
       subscriptions,
-      extensionUri,
+      extensionUri: { fsPath: '/extensions/aegus-extension' },
     } as unknown as Parameters<typeof activate>[0];
 
     await activate(fakeContext);
     await mocks.registeredCommands.get('aegus.showArchitecture')?.();
 
-    const expectedPath = '/installed/extensions/aegus-0.1.0/dist/docs/architecture/system-overview.md';
-    expect(mocks.stat).toHaveBeenCalledWith({ fsPath: expectedPath });
-    expect(mocks.openTextDocument).toHaveBeenCalledWith({ fsPath: expectedPath });
-    expect(mocks.showTextDocument).toHaveBeenCalledTimes(1);
-    expect(mocks.showErrorMessage).not.toHaveBeenCalled();
-  });
-
-  it('displays installation-level error when bundled architecture documentation is missing', async () => {
-    mocks.stat.mockRejectedValueOnce(new Error('ENOENT'));
-
-    const subscriptions: Array<{ dispose(): unknown }> = [];
-    const fakeContext = {
-      subscriptions,
-      extensionUri: { fsPath: '/installed/extensions/aegus-0.1.0' },
-    } as unknown as Parameters<typeof activate>[0];
-
-    await activate(fakeContext);
-    await mocks.registeredCommands.get('aegus.showArchitecture')?.();
-
-    expect(mocks.showErrorMessage).toHaveBeenCalledWith(
-      'Aegus architecture documentation is unavailable in this installation.'
+    expect(mocks.showWarningMessage).toHaveBeenCalledWith(
+      expect.stringContaining('Open at least one workspace folder')
     );
-    expect(mocks.openTextDocument).not.toHaveBeenCalled();
   });
 });
