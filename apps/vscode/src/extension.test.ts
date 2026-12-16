@@ -189,11 +189,13 @@ describe('Aegus VS Code Extension', () => {
       expect.stringContaining('Aegus Scan')
     );
 
-    // Execute aegus.detectTechnologies & aegus.analyzeSourceCode
+    // Execute aegus.detectTechnologies & aegus.analyzeSourceCode & aegus.analyzeFileImpact
     await mocks.registeredCommands.get('aegus.detectTechnologies')?.();
     expect(mocks.showQuickPick).toHaveBeenCalledTimes(2);
     await mocks.registeredCommands.get('aegus.analyzeSourceCode')?.();
     expect(mocks.showQuickPick).toHaveBeenCalledTimes(3);
+    await mocks.registeredCommands.get('aegus.analyzeFileImpact')?.();
+    expect(mocks.showQuickPick).toHaveBeenCalled();
 
     // Deactivate
     await deactivate();

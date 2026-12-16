@@ -16,12 +16,12 @@
   },
   "scripts": {
     "build": "tsc -b apps/vscode && node apps/vscode/scripts/copy-docs.mjs",
-    "typecheck": "tsc --noEmit -p packages/contracts/tsconfig.json && tsc --noEmit -p packages/telemetry/tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/project-scanner/tsconfig.json && tsc --noEmit -p packages/language-analyzers/tsconfig.json && tsc --noEmit -p apps/vscode/tsconfig.json",
+    "typecheck": "tsc --noEmit -p packages/contracts/tsconfig.json && tsc --noEmit -p packages/telemetry/tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/project-scanner/tsconfig.json && tsc --noEmit -p packages/language-analyzers/tsconfig.json && tsc --noEmit -p packages/project-graph/tsconfig.json && tsc --noEmit -p apps/vscode/tsconfig.json",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\"",
-    "clean": "node -e \"for (const p of ['packages/contracts', 'packages/telemetry', 'packages/core', 'packages/project-scanner', 'packages/language-analyzers', 'apps/vscode']) { require('fs').rmSync(p + '/dist', { recursive: true, force: true }); require('fs').rmSync(p + '/tsconfig.tsbuildinfo', { force: true }); }\""
+    "clean": "node -e \"for (const p of ['packages/contracts', 'packages/telemetry', 'packages/core', 'packages/project-scanner', 'packages/language-analyzers', 'packages/project-graph', 'apps/vscode']) { require('fs').rmSync(p + '/dist', { recursive: true, force: true }); require('fs').rmSync(p + '/tsconfig.tsbuildinfo', { force: true }); }\""
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

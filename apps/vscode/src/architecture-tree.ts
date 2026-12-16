@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type {
+  ProjectGraph,
   ScanResult,
   ScannedDirectory,
   ScannedFile,
@@ -7,6 +8,7 @@ import type {
   SourceFileAnalysis,
   TechnologyDetectionResult,
 } from '@aegus/contracts';
+import { createGraphQuery, type ProjectGraphQuery } from '@aegus/project-graph';
 import * as vscode from 'vscode';
 
 export type ArchitectureNodeKind =
@@ -219,6 +221,7 @@ export function buildArchitectureTree(params: {
   readonly scanResult: ScanResult | undefined;
   readonly detectionResult?: TechnologyDetectionResult | undefined;
   readonly sourceAnalysisResult?: SourceAnalysisResult | undefined;
+  readonly projectGraph?: ProjectGraph | undefined;
   readonly isStale?: boolean;
 }): ArchitectureNode[] {
   const {
@@ -226,6 +229,7 @@ export function buildArchitectureTree(params: {
     scanResult,
     detectionResult,
     sourceAnalysisResult,
+    projectGraph,
     isStale = false,
   } = params;
 
@@ -429,7 +433,73 @@ export function buildArchitectureTree(params: {
     };
   });
 
-  return [summaryNode, ...rootNodes];
+  const graphNodes: ArchitectureNode[] = [];
+  if (projectGraph) {
+    const query: ProjectGraphQuery = createGraphQuery(projectGraph);
+    const cycles = query.findCycles();
+    const connectivity = query.analyzeConnectivity();
+
+    const cycleChildren: ArchitectureNode[] =
+      cycles.length > 0
+        ? cycles.map((cycle, idx) => ({
+            id: `graph:cycle:${String(idx)}`,
+            kind: 'summary_item',
+            label: `Cycle ${String(idx + 1)} (${String(cycle.filePaths.length)} files)`,
+            description: cycle.filePaths.join(' → '),
+            children: [],
+          }))
+        : [
+            {
+              id: 'graph:cycles:none',
+              kind: 'summary_item',
+              label: 'None detected',
+              children: [],
+            },
+          ];
+
+    const connectedChildren: ArchitectureNode[] = connectivity.mostConnectedFiles
+      .filter((f) => f.totalDegree > 0)
+      .slice(0, 5)
+      .map((f) => ({
+        id: `graph:connected:${f.nodeId}`,
+        kind: 'summary_item',
+        label: f.relativePath ?? f.nodeId,
+        description: `${String(f.totalDegree)} connection(s)`,
+        children: [],
+      }));
+
+    graphNodes.push({
+      id: 'graph:root',
+      kind: 'summary_root',
+      label: 'Dependency & Graph View',
+      description: `${String(projectGraph.statistics.nodeCount)} nodes • ${String(projectGraph.statistics.edgeCount)} edges`,
+      children: [
+        {
+          id: 'graph:cycles',
+          kind: 'summary_item',
+          label: 'Circular Dependencies',
+          description: String(cycles.length),
+          children: cycleChildren,
+        },
+        {
+          id: 'graph:most-connected',
+          kind: 'summary_item',
+          label: 'Highly Connected Files',
+          description: String(connectedChildren.length),
+          children: connectedChildren,
+        },
+        {
+          id: 'graph:isolated',
+          kind: 'summary_item',
+          label: 'Isolated Files',
+          description: String(connectivity.isolatedFileIds.length),
+          children: [],
+        },
+      ],
+    });
+  }
+
+  return [summaryNode, ...graphNodes, ...rootNodes];
 }
 
 /**
@@ -455,6 +525,7 @@ export class ArchitectureTreeDataProvider implements vscode.TreeDataProvider<Arc
     readonly scanResult: ScanResult | undefined;
     readonly detectionResult?: TechnologyDetectionResult | undefined;
     readonly sourceAnalysisResult?: SourceAnalysisResult | undefined;
+    readonly projectGraph?: ProjectGraph | undefined;
     readonly isStale?: boolean;
   }): void {
     this.rootNodes = buildArchitectureTree(params);

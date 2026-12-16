@@ -9,6 +9,7 @@
     { "path": "../../packages/contracts" },
     { "path": "../../packages/core" },
     { "path": "../../packages/language-analyzers" },
+    { "path": "../../packages/project-graph" },
     { "path": "../../packages/project-scanner" },
     { "path": "../../packages/telemetry" }
   ],

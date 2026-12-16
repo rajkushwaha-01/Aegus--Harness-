@@ -128,3 +128,26 @@ export {
   type SourceAnalysisInput,
   type SourceAnalysisResult,
 } from './source-analysis.js';
+
+export {
+  ProjectGraphNodeTypeSchema,
+  ProjectGraphEdgeTypeSchema,
+  GraphEvidenceRecordSchema,
+  ProjectGraphNodeSchema,
+  GraphSourceLocationSchema,
+  ProjectGraphEdgeSchema,
+  GraphValidationWarningSchema,
+  ProjectGraphStatisticsSchema,
+  ProjectGraphInputSchema,
+  ProjectGraphSchema,
+  type ProjectGraphNodeType,
+  type ProjectGraphEdgeType,
+  type GraphEvidenceRecord,
+  type ProjectGraphNode,
+  type GraphSourceLocation,
+  type ProjectGraphEdge,
+  type GraphValidationWarning,
+  type ProjectGraphStatistics,
+  type ProjectGraphInput,
+  type ProjectGraph,
+} from './project-graph.js';

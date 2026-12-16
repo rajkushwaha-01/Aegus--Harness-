@@ -3,6 +3,7 @@ import {
   ApplicationErrorSchema,
   GraphEdgeSchema,
   GraphNodeSchema,
+  ProjectGraphSchema,
   ProjectSchema,
   ProjectSnapshotSchema,
   ScanInputSchema,
@@ -338,6 +339,45 @@ describe('@aegus/contracts', () => {
           totalExports: 1,
           totalCalls: 0,
           durationMs: 5,
+        },
+        status: 'completed',
+      });
+      expect(valid.success).toBe(true);
+    });
+  });
+
+  describe('ProjectGraphSchema', () => {
+    it('validates a deterministic ProjectGraph with nodes, edges, and statistics', () => {
+      const valid = ProjectGraphSchema.safeParse({
+        graphVersion: '1.0.0',
+        workspaceId: 'ws-1',
+        scanId: 'scan-1',
+        createdAt: '2026-12-16T12:00:00.000Z',
+        nodes: [
+          {
+            id: 'node:workspace:0',
+            type: 'WORKSPACE',
+            label: 'app',
+            workspaceId: 'ws-1',
+            relativePath: '.',
+            metadata: {},
+            evidence: [{ sourcePath: '.', source: 'scanner', description: 'Workspace root' }],
+            createdAt: '2026-12-16T12:00:00.000Z',
+          },
+        ],
+        edges: [],
+        warnings: [],
+        statistics: {
+          nodeCount: 1,
+          edgeCount: 0,
+          fileCount: 0,
+          directoryCount: 0,
+          symbolCount: 0,
+          packageCount: 0,
+          configurationCount: 0,
+          cycleCount: 0,
+          isolatedFileCount: 0,
+          durationMs: 2,
         },
         status: 'completed',
       });

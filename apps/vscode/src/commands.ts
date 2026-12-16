@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type {
   DetectionEvidence,
+  ProjectGraph,
   ScanResult,
   SourceAnalysisResult,
   TechnologyDetectionResult,
 } from '@aegus/contracts';
 import type { AegusApplication } from '@aegus/core';
 import type { SourceCodeAnalyzer, TechnologyDetector } from '@aegus/language-analyzers';
+import { createGraphQuery, type ProjectGraphBuilder } from '@aegus/project-graph';
 import type { ProjectScanner } from '@aegus/project-scanner';
 import * as vscode from 'vscode';
 import type { ArchitectureTreeDataProvider } from './architecture-tree.js';
@@ -85,12 +87,14 @@ export function registerCommands(
   scanner: ProjectScanner,
   detector: TechnologyDetector,
   sourceAnalyzer: SourceCodeAnalyzer,
+  graphBuilder: ProjectGraphBuilder,
   architectureTree: ArchitectureTreeDataProvider
 ): vscode.Disposable[] {
   let lastScanId: string | undefined;
   let lastScanResult: ScanResult | undefined;
   let lastDetectionResult: TechnologyDetectionResult | undefined;
   let lastSourceAnalysisResult: SourceAnalysisResult | undefined;
+  let lastProjectGraph: ProjectGraph | undefined;
 
   const workspaceChangeSub = vscode.workspace.onDidChangeWorkspaceFolders(() => {
     const folders = vscode.workspace.workspaceFolders ?? [];
@@ -100,6 +104,7 @@ export function registerCommands(
       scanResult: lastScanResult,
       detectionResult: lastDetectionResult,
       sourceAnalysisResult: lastSourceAnalysisResult,
+      projectGraph: lastProjectGraph,
       isStale,
     });
   });
@@ -147,6 +152,8 @@ export function registerCommands(
         workspaceFolders: folders,
         scanResult: lastScanResult,
         detectionResult: lastDetectionResult,
+        sourceAnalysisResult: lastSourceAnalysisResult,
+        projectGraph: lastProjectGraph,
         isStale: false,
       });
       await vscode.commands.executeCommand('aegus.architectureView.focus');
@@ -184,12 +191,25 @@ export function registerCommands(
             );
 
             let detectionResult: TechnologyDetectionResult | undefined;
+            let sourceAnalysisResult: SourceAnalysisResult | undefined;
+            let projectGraph: ProjectGraph | undefined;
+
             if (scanResult.status === 'completed' || scanResult.status === 'partial') {
               progress.report({ message: 'Detecting languages and frameworks...' });
               detectionResult = await detector.detect({ scanResult });
+
+              progress.report({ message: 'Analyzing TypeScript/JavaScript ASTs...' });
+              sourceAnalysisResult = await sourceAnalyzer.analyze({ scanResult });
+
+              progress.report({ message: 'Building Project Graph...' });
+              projectGraph = await graphBuilder.build({
+                scanResult,
+                technologyResult: detectionResult,
+                sourceAnalysisResult,
+              });
             }
 
-            return { scanResult, detectionResult };
+            return { scanResult, detectionResult, sourceAnalysisResult, projectGraph };
           } finally {
             cancelSub.dispose();
           }
@@ -198,11 +218,15 @@ export function registerCommands(
 
       lastScanResult = outcome.scanResult;
       lastDetectionResult = outcome.detectionResult;
+      lastSourceAnalysisResult = outcome.sourceAnalysisResult;
+      lastProjectGraph = outcome.projectGraph;
 
       architectureTree.update({
         workspaceFolders: folders,
         scanResult: outcome.scanResult,
         detectionResult: outcome.detectionResult,
+        sourceAnalysisResult: outcome.sourceAnalysisResult,
+        projectGraph: outcome.projectGraph,
         isStale: false,
       });
 
@@ -584,6 +608,84 @@ export function registerCommands(
     }
   );
 
+  const analyzeFileImpact = vscode.commands.registerCommand(
+    'aegus.analyzeFileImpact',
+    async () => {
+      if (!lastProjectGraph) {
+        await runArchitectureScan(false);
+      }
+
+      if (!lastProjectGraph) {
+        return;
+      }
+
+      const query = createGraphQuery(lastProjectGraph);
+      const fileNodes = query.findNodesByType('FILE');
+      if (fileNodes.length === 0) {
+        await vscode.window.showInformationMessage('Aegus: No files available in the Project Graph.');
+        return;
+      }
+
+      interface FilePickItem extends vscode.QuickPickItem {
+        readonly nodeId: string;
+      }
+
+      const fileItems: FilePickItem[] = fileNodes.map((n) => ({
+        label: n.relativePath ?? n.label,
+        description: n.id,
+        nodeId: n.id,
+      }));
+
+      const pickedFile = await vscode.window.showQuickPick(fileItems, {
+        placeHolder: 'Select a file to inspect statically estimated change impact',
+      });
+      if (!pickedFile) {
+        return;
+      }
+
+      const impact = query.analyzeImpact(pickedFile.nodeId);
+      if (!impact) {
+        return;
+      }
+
+      const allImpacted = [...impact.directDependents, ...impact.transitiveDependents];
+      if (allImpacted.length === 0) {
+        await vscode.window.showInformationMessage(
+          `Aegus Impact (${pickedFile.label}): No statically estimated dependents found.`
+        );
+        return;
+      }
+
+      const folders = vscode.workspace.workspaceFolders ?? [];
+      const impactItems = allImpacted.map((item) => ({
+        label: `${item.node.relativePath ?? item.node.label} (depth ${String(item.depth)})`,
+        description: item.node.type,
+        detail: `Statically estimated • ${item.evidence[0]?.description ?? ''}`,
+        relativePath: item.node.relativePath,
+      }));
+
+      const pickedImpact = await vscode.window.showQuickPick(impactItems, {
+        placeHolder: `Statically estimated impact for ${pickedFile.label} (max depth ${String(impact.maxDepth)}, not runtime guaranteed)`,
+      });
+
+      if (!pickedImpact?.relativePath) {
+        return;
+      }
+
+      for (const folder of folders) {
+        const fileUri = vscode.Uri.joinPath(folder.uri, pickedImpact.relativePath);
+        try {
+          await vscode.workspace.fs.stat(fileUri);
+          const doc = await vscode.workspace.openTextDocument(fileUri);
+          await vscode.window.showTextDocument(doc);
+          return;
+        } catch {
+          // Try next folder
+        }
+      }
+    }
+  );
+
   return [
     workspaceChangeSub,
     openDashboard,
@@ -594,5 +696,6 @@ export function registerCommands(
     showScanStatus,
     detectTechnologies,
     analyzeSourceCode,
+    analyzeFileImpact,
   ];
 }

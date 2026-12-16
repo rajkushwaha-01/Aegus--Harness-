@@ -9,6 +9,7 @@ export default defineConfig({
       '@aegus/core': resolve(__dirname, 'packages/core/src/index.ts'),
       '@aegus/project-scanner': resolve(__dirname, 'packages/project-scanner/src/index.ts'),
       '@aegus/language-analyzers': resolve(__dirname, 'packages/language-analyzers/src/index.ts'),
+      '@aegus/project-graph': resolve(__dirname, 'packages/project-graph/src/index.ts'),
     },
   },
   test: {

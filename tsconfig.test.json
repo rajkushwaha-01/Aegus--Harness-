@@ -7,7 +7,8 @@
       "@aegus/telemetry": ["./packages/telemetry/src/index.ts"],
       "@aegus/core": ["./packages/core/src/index.ts"],
       "@aegus/project-scanner": ["./packages/project-scanner/src/index.ts"],
-      "@aegus/language-analyzers": ["./packages/language-analyzers/src/index.ts"]
+      "@aegus/language-analyzers": ["./packages/language-analyzers/src/index.ts"],
+      "@aegus/project-graph": ["./packages/project-graph/src/index.ts"]
     }
   },
   "include": [

@@ -3,6 +3,7 @@ import {
   DeterministicTechnologyDetector,
   TypeScriptSourceCodeAnalyzer,
 } from '@aegus/language-analyzers';
+import { DeterministicProjectGraphBuilder } from '@aegus/project-graph';
 import { WorkspaceScanner } from '@aegus/project-scanner';
 import { createLogger } from '@aegus/telemetry';
 import * as vscode from 'vscode';
@@ -39,6 +40,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     logger: logger.child('source-analyzer'),
   });
 
+  const graphBuilder = new DeterministicProjectGraphBuilder({
+    logger: logger.child('project-graph'),
+  });
+
   const architectureTree = new ArchitectureTreeDataProvider(
     vscode.workspace.workspaceFolders ?? []
   );
@@ -64,6 +69,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     scanner,
     detector,
     sourceAnalyzer,
+    graphBuilder,
     architectureTree
   );
   context.subscriptions.push(...commandDisposables);

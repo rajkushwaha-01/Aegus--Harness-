@@ -41,6 +41,9 @@ importers:
       '@aegus/language-analyzers':
         specifier: workspace:*
         version: link:../../packages/language-analyzers
+      '@aegus/project-graph':
+        specifier: workspace:*
+        version: link:../../packages/project-graph
       '@aegus/project-scanner':
         specifier: workspace:*
         version: link:../../packages/project-scanner
@@ -78,6 +81,15 @@ importers:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
+
+  packages/project-graph:
+    dependencies:
+      '@aegus/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@aegus/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
 
   packages/project-scanner:
     dependencies:

@@ -51,6 +51,10 @@
       {
         "command": "aegus.analyzeSourceCode",
         "title": "Aegus: Analyze Source Code"
+      },
+      {
+        "command": "aegus.analyzeFileImpact",
+        "title": "Aegus: Inspect File Impact"
       }
     ],
     "views": {
@@ -80,6 +84,7 @@
     "@aegus/contracts": "workspace:*",
     "@aegus/core": "workspace:*",
     "@aegus/language-analyzers": "workspace:*",
+    "@aegus/project-graph": "workspace:*",
     "@aegus/project-scanner": "workspace:*",
     "@aegus/telemetry": "workspace:*"
   },
